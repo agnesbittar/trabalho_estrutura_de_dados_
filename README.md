@@ -23,6 +23,7 @@ No PowerShell: `Get-Content exemplos/entrada.txt | ./escalonador`
 | `exemplos/entrada.txt` | entrada do exemplo |
 | `exemplos/saida.txt` | saída do exemplo |
 | `Makefile` | compilar, executar e limpar |
+| `docs/documentacao_escalonamento_grupo4.pdf` | documentação completa |
 
 ## Decisões de projeto
 - Menor valor de prioridade significa maior prioridade.
