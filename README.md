@@ -2,7 +2,7 @@
 Trabalho da N2 de estrutura de dados - apresentação: Arquivos e documentação
 Simulador de Escalonamento por prioridade (não premptivo)
 membros : Ágnes Marcela, Karina Dias, Anna Julia
-Este repertório contém a documentação (pdf) e os arquivos de codigo
+Este repositório contém a documentação (pdf) e os arquivos de codigo
 # Simulador de Escalonamento por Prioridade (não preemptivo)
 
 IFAC – Sistemas para Internet – Estrutura de Dados – Prof. Jonas Pontes
