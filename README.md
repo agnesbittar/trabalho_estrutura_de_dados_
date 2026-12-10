@@ -1,7 +1,7 @@
 # trabalho_estrutura_de_dados_
 Trabalho da N2 de estrutura de dados - apresentação: Arquivos e documentação
 Simulador de Escalonamento por prioridade (não premptivo)
-membros : Ágnes Marcela, Karina Dias, Anna Julia
+membros : Ágnes Marcela, Karina Dias, Anna Julia.
 Este repositório contém a documentação (pdf) e os arquivos de codigo
 # Simulador de Escalonamento por Prioridade (não preemptivo)
 
