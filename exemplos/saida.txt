@@ -1,0 +1,29 @@
+=== Escalonamento por Prioridade (nao preemptivo) ===
+Quantidade de processos: 
+Processo P1
+  Chegada:   Duracao:   Prioridade (menor = mais urgente): 
+Processo P2
+  Chegada:   Duracao:   Prioridade (menor = mais urgente): 
+Processo P3
+  Chegada:   Duracao:   Prioridade (menor = mais urgente): 
+Processo P4
+  Chegada:   Duracao:   Prioridade (menor = mais urgente): 
+Processo P5
+  Chegada:   Duracao:   Prioridade (menor = mais urgente): 
+Ordem de execucao: P1 P2 P3 P4 P5 
+
+ID  Chegada Duracao Prior. Inicio Termino Retorno Espera Resposta
+P1        0       6      3      0       6       6      0        0
+P2        2       2      1      6       8       6      4        4
+P3        3       1      2      8       9       6      5        5
+P4       12       3      2     12      15       3      0        0
+P5       12       2      2     15      17       5      3        3
+
+Espera media:   2.40
+Retorno medio:  5.20
+Resposta media: 2.40
+Vazao:          0.29 processos por unidade de tempo
+
+Diagrama de Gantt:
+|  P1    |  P2    |  P3    | ocioso |  P4    |  P5    |
+0        6        8        9       12       15       17
