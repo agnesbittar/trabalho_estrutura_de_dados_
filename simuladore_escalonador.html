@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fila de prontos: escalonamento por prioridade</title>
+<style>
+:root{color-scheme:light;--fundo:#eef4f3;--painel:#fff;--texto:#14302f;--linha:#a9c4c1;--forte:#006d6a;--sobre:#fff;--marca:#ffd166;--sai:#c2385a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--fundo:#0f2322;--painel:#173331;--texto:#e4f2f0;--linha:#3d625f;--forte:#5fd0c5;--sobre:#08201f;--marca:#8a6a12;--sai:#ff7d9c}}
+body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.05rem;margin:0 0 8px}
+section{background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:14px;margin-top:12px;overflow-x:auto}
+button{font:inherit;padding:7px 13px;border-radius:6px;border:1px solid var(--forte);background:var(--painel);color:var(--texto);cursor:pointer}
+button.p{background:var(--forte);color:var(--sobre)}button:disabled{opacity:.4;cursor:default}
+input{font:inherit;width:70px;background:var(--fundo);color:var(--texto);border:1px solid var(--linha);border-radius:4px;padding:3px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--linha);padding:5px 8px;text-align:left}
+tr.atual td{background:var(--marca)}
+pre{background:var(--fundo);padding:10px;border-radius:6px;overflow-x:auto;margin:8px 0 0}
+.fila{display:flex;align-items:center;gap:6px;min-height:100px}
+.no{border:2px solid var(--forte);border-radius:6px;display:flex;flex:none;text-align:center}
+.no div{padding:6px 10px}.no div+div{border-left:2px solid var(--forte)}
+.no.novo{background:var(--marca)}.no.sai{border:2px dashed var(--sai)}
+.rot{font-size:.8rem;font-weight:700;display:block}
+.seta{font-weight:700;white-space:nowrap}
+.gantt{display:flex;min-width:100%}
+.bloco{border:1px solid var(--painel);background:var(--forte);color:var(--sobre);text-align:center;min-width:52px;padding:6px 0;position:relative;margin-bottom:22px}
+.bloco.ocioso{background:var(--linha);color:var(--texto)}
+.bloco small{position:absolute;top:100%;color:var(--texto);left:0}.bloco small+small{left:auto;right:0}
+#erro{color:var(--sai);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>Escalonamento por prioridade não preemptivo</h1>
+<div>Menor número = mais urgente. Quem começa a executar vai até o fim.</div>
+
+<section>
+  <h2>Processos</h2>
+  <table><thead><tr><th>ID</th><th>Chegada</th><th>Duração</th><th>Prioridade</th><th></th></tr></thead><tbody id="entrada"></tbody></table>
+  <p><button id="add">Adicionar processo</button>
+  <button id="ex1">Exemplo do trabalho</button>
+  <button id="ex2">Exemplo início, meio e fim</button></p>
+  <div id="erro"></div>
+</section>
+
+<section>
+  <button id="volta">Voltar passo</button>
+  <button id="prox" class="p">Próximo passo</button>
+  <button id="play">Play</button>
+  <button id="zera">Reiniciar</button>
+  <span id="contador"></span>
+  <h2 id="titulo" style="margin-top:12px"></h2>
+  <div id="texto" aria-live="polite"></div>
+  <pre id="codigo"></pre>
+</section>
+
+<section>
+  <h2 id="relogio"></h2>
+  <div>Fila de prontos (lista encadeada ordenada)</div>
+  <div class="fila" id="fila"></div>
+</section>
+
+<section><h2>Diagrama de Gantt</h2><div class="gantt" id="gantt"></div></section>
+
+<section>
+  <h2>Resultados</h2>
+  <table><thead><tr><th>ID</th><th>Início</th><th>Término</th><th>Retorno</th><th>Espera</th><th>Resposta</th></tr></thead><tbody id="saida"></tbody></table>
+  <p id="medias"></p>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ===== ALGORITMO (mesma lógica de lista_ordenada.c e escalonador.c) ===== */
+
+// 1 se "a" vem antes de "b": prioridade, depois chegada, depois id
+function temPrecedencia(a, b) {
+  if (a.prio !== b.prio) return a.prio < b.prio;
+  if (a.chegada !== b.chegada) return a.chegada < b.chegada;
+  return a.id < b.id;
+}
+
+// Roda a simulação inteira e guarda uma "foto" de cada passo.
+// Assim, voltar um passo é só mostrar a foto anterior.
+function gerarPassos(procs) {
+  const passos = [], fila = [], gantt = [], res = {};
+  // ordem de chegada (empates mantêm a ordem do id, como no insertion sort)
+  const chegada = [...procs].sort((a, b) => a.chegada - b.chegada);
+  let tempo = 0, proximo = 0, concluidos = 0;
+
+  const foto = (titulo, texto, codigo, extra = {}) => passos.push({
+    titulo, texto, codigo, tempo, fila: [...fila], gantt: [...gantt],
+    res: JSON.parse(JSON.stringify(res)), ...extra });
+
+  foto("Começo", "A lista está vazia (inicio = NULL) e o relógio está em 0.",
+       "No *prontos = criar();   // NULL");
+
+  while (concluidos < procs.length) {
+    // 1) quem já chegou entra na fila de prontos
+    while (proximo < chegada.length && chegada[proximo].chegada <= tempo) {
+      const p = chegada[proximo++];
+      let i = 0;                                   // anda como atual/anterior
+      while (i < fila.length && temPrecedencia(fila[i], p)) i++;
+      const vazia = fila.length === 0;
+      fila.splice(i, 0, p);
+      const onde = vazia ? "na lista vazia" : i === 0 ? "no início"
+                 : i === fila.length - 1 ? "no fim" : "no meio";
+      const atrasado = p.chegada < tempo
+        ? ` Ele chegou no tempo ${p.chegada}, com a CPU ocupada, e só é inserido agora.` : "";
+      foto(`inserir(P${p.id}): entra ${onde}`,
+        `P${p.id} tem prioridade ${p.prio}.${atrasado} ` +
+        (i === 0 ? `inicio muda e passa a apontar para P${p.id}.`
+                 : `anterior = P${fila[i - 1].id}; inicio não muda.`),
+        i === 0 ? "novo->prox = atual;\nif (anterior == NULL) return novo;  // novo inicio"
+                : "novo->prox = atual;\nanterior->prox = novo;\nreturn inicio;",
+        { novo: p.id });
+    }
+
+    // 2) ninguém pronto: CPU ociosa até a próxima chegada
+    if (fila.length === 0) {
+      const ate = chegada[proximo].chegada, de = tempo;
+      gantt.push({ id: -1, ini: de, fim: ate });
+      tempo = ate;
+      foto("CPU ociosa", `prontos == NULL: o relógio salta de ${de} para ${ate}.`,
+        "if (prontos == NULL) {\n    tempo = chegada[proximo]->tempoChegada;\n    continue;\n}");
+      continue;
+    }
+
+    // 3) remove o primeiro e executa até o fim
+    const p = fila[0];
+    const resto = fila[1] ? "P" + fila[1].id : "NULL";
+    foto(`primeiro(prontos) é P${p.id}`,
+      `remover_primeiro guarda resto = inicio->prox (${resto}) antes de liberar o nó.`,
+      "Processo *p = primeiro(prontos);\nNo *resto = inicio->prox;", { sai: p.id });
+
+    fila.shift();
+    const ini = tempo;
+    res[p.id] = { ini };
+    foto(`free(inicio): P${p.id} começa a executar`,
+      `O nó é liberado (a ficha do processo continua guardada). O novo inicio é ${resto}. ` +
+      `P${p.id} usa a CPU por ${p.dur}, sem ser interrompido.`,
+      "free(inicio);\nreturn resto;\np->tempoInicio = tempo;", { cpu: p.id });
+
+    tempo += p.dur;
+    const retorno = tempo - p.chegada;
+    res[p.id] = { ini, fim: tempo, retorno, espera: retorno - p.dur, resposta: ini - p.chegada };
+    gantt.push({ id: p.id, ini, fim: tempo });
+    concluidos++;
+    foto(`P${p.id} termina no tempo ${tempo}`,
+      `Retorno = ${tempo} − ${p.chegada} = ${retorno}. Espera = ${retorno} − ${p.dur} = ${retorno - p.dur}. ` +
+      `Resposta = ${ini} − ${p.chegada} = ${ini - p.chegada}.`,
+      "tempo += p->duracao;\np->tempoTermino = tempo;", { cpu: p.id });
+  }
+
+  foto("Fim da simulação", "Todos terminaram e a lista está vazia. Veja as médias abaixo.",
+       "destruir(prontos);", { final: true });
+  return passos;
+}
+
+/* ===== TELA ===== */
+const EX1 = [[0,6,3],[2,2,1],[3,1,2],[12,3,2],[12,2,2]];
+const EX2 = [[0,5,3],[1,2,3],[2,3,1],[3,1,2],[4,2,4],[15,2,2]];
+let dados, passos = [], atual = 0, timer = null;
+
+function carregar(lista) {
+  dados = lista.map(l => l.map(String));
+  desenharEntrada();
+  preparar();
+}
+
+function desenharEntrada() {
+  $("entrada").innerHTML = dados.map((l, i) => `<tr><td>P${i + 1}</td>` +
+    l.map((v, c) => `<td><input type="number" min="${c === 1 ? 1 : 0}" value="${v}" data-i="${i}" data-c="${c}" aria-label="P${i + 1} ${["chegada","duração","prioridade"][c]}"></td>`).join("") +
+    `<td><button data-del="${i}">Remover</button></td></tr>`).join("");
+}
+
+// valida a entrada e recalcula a simulação do zero
+function preparar() {
+  pausar();
+  const ok = dados.length > 0 && dados.length <= 100 && dados.every(l => l.every((v, c) =>
+    v !== "" && Number.isInteger(+v) && +v >= (c === 1 ? 1 : 0) && +v <= 100000));
+  $("erro").textContent = ok ? "" :
+    "Use de 1 a 100 processos, números inteiros até 100000 e duração de pelo menos 1.";
+  passos = ok ? gerarPassos(dados.map((l, i) =>
+    ({ id: i + 1, chegada: +l[0], dur: +l[1], prio: +l[2] }))) : [];
+  atual = 0;
+  mostrar();
+}
+
+function mostrar() {
+  const s = passos[atual];
+  $("volta").disabled = !s || atual === 0;
+  $("prox").disabled = !s || atual === passos.length - 1;
+  $("play").disabled = $("zera").disabled = !s;
+  if (!s) {
+    ["titulo","texto","codigo","relogio","fila","gantt","saida","medias","contador"].forEach(i => $(i).innerHTML = "");
+    return;
+  }
+  $("contador").textContent = ` Passo ${atual + 1} de ${passos.length}`;
+  $("titulo").textContent = s.titulo;
+  $("texto").textContent = s.texto;
+  $("codigo").textContent = s.codigo;
+  $("relogio").textContent = `tempo = ${s.tempo}` + (s.cpu ? `, CPU: P${s.cpu}` : ", CPU livre");
+
+  $("fila").innerHTML = '<span class="seta">inicio →</span>' + s.fila.map((p, i) => {
+    const rotulo = p.id === s.sai ? "sai e é liberado" : i === 0 ? "primeiro"
+                 : i === 1 && s.sai ? "resto" : "";
+    return `<div><span class="rot">${rotulo}&nbsp;</span>
+      <div class="no ${p.id === s.novo ? "novo" : ""} ${p.id === s.sai ? "sai" : ""}">
+      <div><b>proc: P${p.id}</b><br>prioridade ${p.prio}<br>chegada ${p.chegada}</div><div>prox</div></div></div>
+      <span class="seta">→</span>`;
+  }).join("") + '<span class="seta">NULL</span>';
+
+  $("gantt").innerHTML = s.gantt.map(g =>
+    `<div class="bloco ${g.id < 0 ? "ocioso" : ""}" style="flex:${g.fim - g.ini} 0 0">${g.id < 0 ? "ocioso" : "P" + g.id}<small>${g.ini}</small><small>${g.fim}</small></div>`).join("");
+
+  $("saida").innerHTML = dados.map((l, i) => {
+    const r = s.res[i + 1] || {};
+    return `<tr class="${s.cpu === i + 1 ? "atual" : ""}"><td>P${i + 1}</td>` +
+      ["ini","fim","retorno","espera","resposta"].map(k => `<td>${r[k] ?? "–"}</td>`).join("") + "</tr>";
+  }).join("");
+
+  const r = Object.values(s.res), n = r.length;
+  const media = k => (r.reduce((t, x) => t + x[k], 0) / n).toFixed(2);
+  $("medias").textContent = s.final
+    ? `Espera média: ${media("espera")}. Retorno médio: ${media("retorno")}. Resposta média: ${media("resposta")}. Vazão: ${(n / s.tempo).toFixed(2)} processos por unidade de tempo.`
+    : "As médias aparecem no último passo.";
+}
+
+function pausar() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+function avancar() { if (atual < passos.length - 1) atual++; if (atual === passos.length - 1) pausar(); mostrar(); }
+
+$("prox").onclick = () => { pausar(); avancar(); };
+$("volta").onclick = () => { pausar(); atual--; mostrar(); };
+$("zera").onclick = () => { pausar(); atual = 0; mostrar(); };
+$("play").onclick = () => {
+  if (timer) return pausar();
+  if (atual === passos.length - 1) { atual = 0; mostrar(); }
+  timer = setInterval(avancar, 2500);
+  $("play").textContent = "Pause";
+};
+$("add").onclick = () => { if (dados.length < 100) { dados.push(["0","1","1"]); desenharEntrada(); preparar(); } };
+$("ex1").onclick = () => carregar(EX1);
+$("ex2").onclick = () => carregar(EX2);
+$("entrada").onchange = e => { dados[e.target.dataset.i][e.target.dataset.c] = e.target.value; preparar(); };
+$("entrada").onclick = e => { if (e.target.dataset.del) { dados.splice(+e.target.dataset.del, 1); desenharEntrada(); preparar(); } };
+
+carregar(EX1);
+</script>
+</body>
+</html>
