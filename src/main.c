@@ -36,6 +36,6 @@ int main(void) {
     imprimir_tabela(procs, n);
     MetricasGerais m = calcular_metricas_gerais(procs, n);
     imprimir_metricas_gerais(&m);
-    imprimir_gantt(&r);
+    imprimir_gantt(&r, procs, n);
     return 0;
 }
