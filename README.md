@@ -19,9 +19,10 @@ No PowerShell: `Get-Content exemplos/entrada.txt | ./escalonador`
 | `src/lista_ordenada.h/.c` | fila de prontos |
 | `src/escalonador.h/.c` | algoritmo |
 | `src/metricas.h/.c` | cálculo das métricas |
-| `src/saida.h/.c` | ordem de execução, tabela, médias e Gantt |
+| `src/saida.h/.c` | ordem de execução, tabela, médias e Gantt (uma linha por processo) |
 | `exemplos/entrada.txt` | entrada do exemplo |
 | `exemplos/saida.txt` | saída do exemplo |
+| `exemplos/gantt.png` | diagrama de Gantt do exemplo em imagem |
 | `Makefile` | compilar, executar e limpar |
 | `docs/documentacao_escalonamento_grupo4.pdf` | documentação completa |
 
@@ -51,6 +52,16 @@ Menor prioridade, depois menor chegada, depois menor ID.
 - Médias = soma ÷ quantidade
 - Vazão = quantidade ÷ instante do último término (contado desde 0)
 
+## Diagrama de Gantt
+Uma linha por processo e o tempo na horizontal, como no modelo de Gantt tradicional:
+- `#` = processo executando na CPU
+- `.` = processo esperando na fila de prontos
+- `~` = CPU ociosa (a linha *Ocioso* só aparece se houve ociosidade)
+
+Se o tempo total for grande, cada coluna passa a valer várias unidades de tempo (o programa avisa no título).
+
+A versão em imagem do exemplo está na seção *Exemplo de execução*, abaixo.
+
 ## Exemplo de execução
 | Processo | Chegada | Duração | Prioridade |
 |---|---|---|---|
@@ -78,6 +89,17 @@ Resposta media: 2.40
 Vazao:          0.29 processos por unidade de tempo
 
 Diagrama de Gantt:
-|  P1    |  P2    |  P3    | ocioso |  P4    |  P5    |
-0        6        8        9       12       15       17
+        0  1  2  3  4  5  6  7  8  9  10 11 12 13 14 15 16 17
+P1     |##################                                 |
+P2     |      ............######                           |
+P3     |         ...............###                        |
+P4     |                                    #########      |
+P5     |                                    .........######|
+Ocioso |                           ~~~~~~~~~               |
+
+# executando   . esperando na fila   ~ CPU ociosa
 ```
+
+Diagrama de Gantt em imagem (barra cheia = executando, tracejada = esperando na fila):
+
+![Diagrama de Gantt do exemplo](exemplos/gantt.png)
